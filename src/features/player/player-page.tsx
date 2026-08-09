@@ -31,6 +31,7 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
   const selectedEpisodeName = selected?.episode.name || "";
   const selectedServerName = selected?.serverName || "";
   const selectedDirectUrl = selected?.episode.m3u8Url?.trim() || "";
+  const selectedEmbedUrl = selected?.episode.embedUrl?.trim() || "";
   const selectedIndex = selected ? choices.findIndex((choice) => choice.key === selected.key) : -1;
   const previousChoice = selectedIndex > 0 ? choices[selectedIndex - 1] : undefined;
   const nextChoice = selectedIndex >= 0 ? choices[selectedIndex + 1] : undefined;
@@ -80,14 +81,16 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
     const controller = new AbortController();
     let resolvingTimer: number | null = window.setTimeout(() => { if (active) setResolvingStream(true); resolvingTimer = null; }, 0);
     const stopResolving = () => { if (resolvingTimer !== null) { window.clearTimeout(resolvingTimer); resolvingTimer = null; } setResolvingStream(false); };
-    const params = new URLSearchParams({ slug: movie.slug, episode: selectedEpisodeName });
-    if (selectedServerName) params.set("server", selectedServerName);
+    const params = selectedEmbedUrl || (forceServerResolve && selectedDirectUrl)
+      ? new URLSearchParams({ url: selectedEmbedUrl || selectedDirectUrl })
+      : new URLSearchParams({ slug: movie.slug, episode: selectedEpisodeName });
+    if (!selectedEmbedUrl && !(forceServerResolve && selectedDirectUrl) && selectedServerName) params.set("server", selectedServerName);
     void fetch(`/api/sources/${encodeURIComponent(movie.source)}/stream?${params.toString()}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => { const payload = await response.json() as { type?: string; token?: string; url?: string; host?: string; expiresAt?: number; error?: string; code?: string; requestId?: string }; if (!response.ok || !payload.token || (payload.type !== "hls" && payload.type !== "mp4")) throw new Error(payload.error || "Không tìm thấy direct stream."); return { type: payload.type as StreamResolveResult["type"], token: payload.token, ...(payload.url ? { url: payload.url } : {}), ...(payload.host ? { host: payload.host } : {}), ...(payload.expiresAt ? { expiresAt: payload.expiresAt } : {}) } as StreamResolveResult; })
       .then((resolved) => { if (!active) return; setStream(resolved); setStreamKey(selectedEpisodeKey); stopResolving(); })
       .catch((error: unknown) => { if (!active || (error instanceof DOMException && error.name === "AbortError")) return; setStream(null); setStreamKey(""); stopResolving(); const message = error instanceof Error ? error.message : "Không thể lấy direct stream."; setPlayerError(message); void reportClientError({ message, source: movie.source, stage: "stream-resolve", context: { slug: movie.slug, episode: selectedEpisodeName } }); });
     return () => { active = false; controller.abort(); window.clearTimeout(resetTimer); if (resolvingTimer !== null) window.clearTimeout(resolvingTimer); };
-  }, [forceServerResolve, movie.slug, movie.source, playerAttempt, selectedDirectUrl, selectedEpisodeKey, selectedEpisodeName, selectedServerName]);
+  }, [forceServerResolve, movie.slug, movie.source, playerAttempt, selectedDirectUrl, selectedEmbedUrl, selectedEpisodeKey, selectedEpisodeName, selectedServerName]);
 
   useEffect(() => {
     if (!settings.keepScreenAwake) return;
