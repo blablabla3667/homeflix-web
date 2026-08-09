@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ sour
     // player uses that page as Referer when it requests the nested manifest.
     const refererOrigin = stream.refererOrigin || target.origin;
     const issued = issuePlaybackToken({ source: rawSource, type: stream.type, url: target.toString(), hash: stream.hash, refererOrigin });
-    return Response.json({ type: stream.type, token: issued.token, host: issued.host, expiresAt: issued.expiresAt, requestId }, {
+    return Response.json({ type: stream.type, token: issued.token, url: target.toString(), host: issued.host, expiresAt: issued.expiresAt, requestId }, {
       headers: { "Cache-Control": "no-store, max-age=0", "X-HomeFlix-Request-Id": requestId },
     });
   } catch (error) {

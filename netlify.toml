@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/clean-netlify-build.mjs && pnpm build --webpack"
+  command = "node scripts/clean-netlify-build.mjs && pnpm build --webpack && node scripts/trim-netlify-build.mjs"
   publish = ".next"
 
 [build.environment]

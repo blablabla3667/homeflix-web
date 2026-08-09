@@ -1,23 +1,72 @@
 "use client";
 
-import { useEffect } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
 
-export function HomeScrollReset() {
+type HomeScrollResetProps = {
+  source?: string;
+  ready?: boolean;
+};
+
+export function HomeScrollReset({ source = "default", ready = false }: HomeScrollResetProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const source = searchParams.get("source") || "default";
 
   useEffect(() => {
     if (pathname !== "/") return;
-    const firstFrame = window.requestAnimationFrame(() => {
-      const secondFrame = window.requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-      });
-      return () => window.cancelAnimationFrame(secondFrame);
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previousRestoration;
+    };
+  }, [pathname]);
+
+  useLayoutEffect(() => {
+    if (pathname !== "/") return;
+
+    const reset = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    const settle = () => {
+      reset();
+      window.requestAnimationFrame(reset);
+      window.setTimeout(reset, 80);
+    };
+
+    settle();
+    const firstFrame = window.requestAnimationFrame(settle);
+    const secondFrame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(reset);
     });
-    return () => window.cancelAnimationFrame(firstFrame);
-  }, [pathname, source]);
+    const settleTimer = window.setTimeout(settle, ready ? 220 : 120);
+    const onPageShow = () => settle();
+    const onSourceReady = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string }>).detail;
+      if (!detail?.source || detail.source === source) settle();
+    };
+
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("homeflix:source-ready", onSourceReady);
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+      window.clearTimeout(settleTimer);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("homeflix:source-ready", onSourceReady);
+    };
+  }, [pathname, ready, source]);
+
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const onPopState = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [pathname]);
 
   return null;
 }

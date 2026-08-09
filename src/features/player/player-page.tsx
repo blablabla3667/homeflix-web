@@ -30,6 +30,7 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
   const selectedEpisodeKey = selected?.key || "";
   const selectedEpisodeName = selected?.episode.name || "";
   const selectedServerName = selected?.serverName || "";
+  const selectedDirectUrl = selected?.episode.m3u8Url?.trim() || "";
   const selectedIndex = selected ? choices.findIndex((choice) => choice.key === selected.key) : -1;
   const previousChoice = selectedIndex > 0 ? choices[selectedIndex - 1] : undefined;
   const nextChoice = selectedIndex >= 0 ? choices[selectedIndex + 1] : undefined;
@@ -45,6 +46,7 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
   const [showResume, setShowResume] = useState(false);
   const [resumePlaybackRequested, setResumePlaybackRequested] = useState(false);
   const [playerAttempt, setPlayerAttempt] = useState(0);
+  const [forceServerResolve, setForceServerResolve] = useState(false);
   const [cinemaLightsOff, setCinemaLightsOff] = useState(false);
   const lastSavedAt = useRef(0);
   const lastRemoteSavedAt = useRef(0);
@@ -70,17 +72,22 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
       const missingTimer = window.setTimeout(() => setResolvingStream(false), 0);
       return () => { active = false; window.clearTimeout(resetTimer); window.clearTimeout(missingTimer); };
     }
+    if (selectedDirectUrl && !forceServerResolve) {
+      const directStream: StreamResolveResult = { type: isMp4Url(selectedDirectUrl) ? "mp4" : "hls", url: selectedDirectUrl };
+      const directTimer = window.setTimeout(() => { if (!active) return; setStream(directStream); setStreamKey(selectedEpisodeKey); setResolvingStream(false); }, 0);
+      return () => { active = false; window.clearTimeout(resetTimer); window.clearTimeout(directTimer); };
+    }
     const controller = new AbortController();
     let resolvingTimer: number | null = window.setTimeout(() => { if (active) setResolvingStream(true); resolvingTimer = null; }, 0);
     const stopResolving = () => { if (resolvingTimer !== null) { window.clearTimeout(resolvingTimer); resolvingTimer = null; } setResolvingStream(false); };
     const params = new URLSearchParams({ slug: movie.slug, episode: selectedEpisodeName });
     if (selectedServerName) params.set("server", selectedServerName);
     void fetch(`/api/sources/${encodeURIComponent(movie.source)}/stream?${params.toString()}`, { signal: controller.signal, cache: "no-store" })
-      .then(async (response) => { const payload = await response.json() as { type?: string; token?: string; host?: string; expiresAt?: number; error?: string; code?: string; requestId?: string }; if (!response.ok || !payload.token || (payload.type !== "hls" && payload.type !== "mp4")) throw new Error(payload.error || "Không tìm thấy direct stream."); return { type: payload.type as StreamResolveResult["type"], token: payload.token, ...(payload.host ? { host: payload.host } : {}), ...(payload.expiresAt ? { expiresAt: payload.expiresAt } : {}) } as StreamResolveResult; })
+      .then(async (response) => { const payload = await response.json() as { type?: string; token?: string; url?: string; host?: string; expiresAt?: number; error?: string; code?: string; requestId?: string }; if (!response.ok || !payload.token || (payload.type !== "hls" && payload.type !== "mp4")) throw new Error(payload.error || "Không tìm thấy direct stream."); return { type: payload.type as StreamResolveResult["type"], token: payload.token, ...(payload.url ? { url: payload.url } : {}), ...(payload.host ? { host: payload.host } : {}), ...(payload.expiresAt ? { expiresAt: payload.expiresAt } : {}) } as StreamResolveResult; })
       .then((resolved) => { if (!active) return; setStream(resolved); setStreamKey(selectedEpisodeKey); stopResolving(); })
       .catch((error: unknown) => { if (!active || (error instanceof DOMException && error.name === "AbortError")) return; setStream(null); setStreamKey(""); stopResolving(); const message = error instanceof Error ? error.message : "Không thể lấy direct stream."; setPlayerError(message); void reportClientError({ message, source: movie.source, stage: "stream-resolve", context: { slug: movie.slug, episode: selectedEpisodeName } }); });
     return () => { active = false; controller.abort(); window.clearTimeout(resetTimer); if (resolvingTimer !== null) window.clearTimeout(resolvingTimer); };
-  }, [movie.slug, movie.source, playerAttempt, selectedEpisodeKey, selectedEpisodeName, selectedServerName]);
+  }, [forceServerResolve, movie.slug, movie.source, playerAttempt, selectedDirectUrl, selectedEpisodeKey, selectedEpisodeName, selectedServerName]);
 
   useEffect(() => {
     if (!settings.keepScreenAwake) return;
@@ -140,13 +147,21 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
     setResumeConfirmed(false);
     setShowResume(false);
     setResumePlaybackRequested(false);
+    setForceServerResolve(false);
     setSelectedKey(key);
   }
 
   const handlePlayerError = useCallback((message: string) => {
+    if (activeStream?.url && !activeStream.token && !forceServerResolve) {
+      setPlayerError("");
+      setStream(null);
+      setStreamKey("");
+      setForceServerResolve(true);
+      return;
+    }
     setPlayerError(message);
     void reportClientError({ message, source: movie.source, stage: "player", context: { slug: movie.slug, episode: selectedEpisodeName, stream: activeStream?.type || "unknown" } });
-  }, [activeStream?.type, movie.slug, movie.source, selectedEpisodeName]);
+  }, [activeStream, forceServerResolve, movie.slug, movie.source, selectedEpisodeName]);
 
   return (
     <div className={`hf-watch-page ${cinemaLightsOff ? "hf-watch-page--lights-off" : ""}`}>
@@ -165,7 +180,7 @@ export function PlayerPage({ movie, initialEpisode }: { movie: MovieDetail; init
             <section className="hf-watch-stage" aria-label="Trình phát phim">
               <div className="hf-watch-stage__header"><span>{movie.name} {selected?.episode.name ? `· ${selected.episode.name}` : ""}</span><small role="status" aria-live="polite">{resolvingStream ? "Đang kết nối" : activeStream ? "Luồng direct sẵn sàng" : "Chờ luồng phát"}</small></div>
               <div className="hf-watch-stage__video">
-                {resolvingStream ? <div className="hf-watch-loading"><CircleNotch size={34} weight="bold" className="animate-spin" /><strong>Đang kết nối direct stream</strong><span>Đang phân tích luồng video từ {movie.source.toUpperCase()}.</span></div> : activeStream ? <div className="relative h-full w-full"><HlsPlayer key={`${activeUserId}:${selectedKey}:${resumeSeconds}:${resumeConfirmed}:${resumePlaybackRequested}:${playerAttempt}`} stream={activeStream} title={`${movie.name} ${selected?.episode.name || ""}`} posterUrl={movie.backdropUrl || movie.posterUrl} initialTime={resumeConfirmed ? resumeSeconds : 0} autoPlay={resumePlaybackRequested || (resumeConfirmed && !showResume)} preferredQuality={settings.preferredQuality} previousEpisodeLabel={previousChoice?.episode.name} nextEpisodeLabel={nextChoice?.episode.name} autoNext={settings.autoPlayNextEpisode} onPreviousEpisode={previousChoice ? () => selectEpisode(previousChoice.key) : undefined} onNextEpisode={nextChoice ? () => selectEpisode(nextChoice.key) : undefined} onProgress={handleProgress} onPlaybackError={handlePlayerError} />{showResume ? <div className="hf-watch-resume" role="dialog" aria-modal="true" aria-labelledby="hf-watch-resume-title"><button type="button" className="hf-watch-resume__backdrop" aria-label="Đóng hộp thoại phát tiếp" onClick={() => setShowResume(false)} /><div className="hf-watch-resume__dialog"><button type="button" className="hf-watch-resume__close" aria-label="Đóng" onClick={() => setShowResume(false)}><X size={16} weight="bold" /></button><div className="hf-watch-resume__copy"><span>Tiến độ đã lưu</span><strong id="hf-watch-resume-title">Phát tiếp từ {formatSeconds(resumeSeconds)}?</strong><p>Bạn muốn tiếp tục từ vị trí đã xem hay phát lại từ đầu?</p></div><div className="hf-watch-resume__actions"><button type="button" onClick={() => { setResumeConfirmed(true); setShowResume(false); setResumePlaybackRequested(true); }}><Play size={12} weight="fill" /> Phát tiếp</button><button type="button" onClick={() => { setResumeSeconds(0); setResumeConfirmed(false); setShowResume(false); setResumePlaybackRequested(true); }}>Xem từ đầu</button></div></div></div> : null}</div> : <div className="hf-watch-empty"><WarningCircle size={35} color="var(--hf-red-soft)" /><strong>Không tìm thấy luồng phát trực tiếp</strong><span>{playerError || "Đang xử lý direct m3u8 từ máy chủ."}</span></div>}
+                {resolvingStream ? <div className="hf-watch-loading"><CircleNotch size={34} weight="bold" className="animate-spin" /><strong>Đang kết nối direct stream</strong><span>Đang phân tích luồng video từ {movie.source.toUpperCase()}.</span></div> : activeStream ? <div className="relative h-full w-full"><HlsPlayer key={`${activeUserId}:${selectedKey}:${resumeSeconds}:${resumeConfirmed}:${resumePlaybackRequested}:${playerAttempt}:${activeStream.url || ""}:${activeStream.token || ""}`} stream={activeStream} title={`${movie.name} ${selected?.episode.name || ""}`} posterUrl={movie.backdropUrl || movie.posterUrl} initialTime={resumeConfirmed ? resumeSeconds : 0} autoPlay={resumePlaybackRequested || (resumeConfirmed && !showResume)} preferredQuality={settings.preferredQuality} previousEpisodeLabel={previousChoice?.episode.name} nextEpisodeLabel={nextChoice?.episode.name} autoNext={settings.autoPlayNextEpisode} onPreviousEpisode={previousChoice ? () => selectEpisode(previousChoice.key) : undefined} onNextEpisode={nextChoice ? () => selectEpisode(nextChoice.key) : undefined} onProgress={handleProgress} onPlaybackError={handlePlayerError} />{showResume ? <div className="hf-watch-resume" role="dialog" aria-modal="true" aria-labelledby="hf-watch-resume-title"><button type="button" className="hf-watch-resume__backdrop" aria-label="Đóng hộp thoại phát tiếp" onClick={() => setShowResume(false)} /><div className="hf-watch-resume__dialog"><button type="button" className="hf-watch-resume__close" aria-label="Đóng" onClick={() => setShowResume(false)}><X size={16} weight="bold" /></button><div className="hf-watch-resume__copy"><span>Tiến độ đã lưu</span><strong id="hf-watch-resume-title">Phát tiếp từ {formatSeconds(resumeSeconds)}?</strong><p>Bạn muốn tiếp tục từ vị trí đã xem hay phát lại từ đầu?</p></div><div className="hf-watch-resume__actions"><button type="button" onClick={() => { setResumeConfirmed(true); setShowResume(false); setResumePlaybackRequested(true); }}><Play size={12} weight="fill" /> Phát tiếp</button><button type="button" onClick={() => { setResumeSeconds(0); setResumeConfirmed(false); setShowResume(false); setResumePlaybackRequested(true); }}>Xem từ đầu</button></div></div></div> : null}</div> : <div className="hf-watch-empty"><WarningCircle size={35} color="var(--hf-red-soft)" /><strong>Không tìm thấy luồng phát trực tiếp</strong><span>{playerError || "Đang xử lý direct m3u8 từ máy chủ."}</span></div>}
               </div>
             </section>
             {playerError && activeStream ? <div className="hf-watch-error" role="alert"><span><WarningCircle size={14} /> Gặp sự cố phát video</span><button type="button" onClick={() => { setPlayerError(""); setPlayerAttempt((value) => value + 1); }}>Làm mới luồng</button></div> : null}
@@ -193,5 +208,6 @@ function isSameEpisodeName(currentName: string, requestedName?: string) {
   if (current === requested) return true;
   return /^\d+$/.test(current) && /^\d+$/.test(requested) && Number(current) === Number(requested);
 }
+function isMp4Url(value: string) { return /\.mp4(?:$|[?#])/i.test(value); }
 interface WakeLockSentinelLike { release: () => Promise<void>; }
 interface WakeLockLike { request: (type: "screen") => Promise<WakeLockSentinelLike>; }

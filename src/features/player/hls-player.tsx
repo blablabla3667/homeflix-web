@@ -46,6 +46,7 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
   const [autoNextCancelled, setAutoNextCancelled] = useState(false);
   const [videoResolution, setVideoResolution] = useState("-");
   const [bufferAhead, setBufferAhead] = useState(0);
+  const [forceProxy, setForceProxy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,8 +111,24 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
       setIsBuffering(false);
       onPlaybackError?.(message);
     };
-    const playbackUrl = proxyUrl(stream.token);
+    const directPlaybackUrl = stream.url?.trim() || "";
+    const proxiedPlaybackUrl = stream.token ? proxyUrl(stream.token) : "";
+    const canFallbackToProxy = Boolean(directPlaybackUrl && proxiedPlaybackUrl);
+    const playbackUrl = !forceProxy && directPlaybackUrl ? directPlaybackUrl : proxiedPlaybackUrl;
+    if (!playbackUrl) {
+      reportError("Không có URL phát video hợp lệ.");
+      return;
+    }
     let autoPlayAttempted = false;
+
+    const handleVideoError = () => {
+      if (canFallbackToProxy && !forceProxy) {
+        setForceProxy(true);
+        return;
+      }
+      reportError("Không thể phát trực tiếp từ URL hiện tại.");
+    };
+    video.addEventListener("error", handleVideoError);
 
     const seekToResume = () => {
       if (initialTime > 0 && Number.isFinite(video.duration) && initialTime < video.duration - 3) video.currentTime = initialTime;
@@ -145,6 +162,7 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
       return () => {
         video.pause();
         video.removeEventListener("loadedmetadata", playWhenReady);
+        video.removeEventListener("error", handleVideoError);
         video.removeAttribute("src");
         video.load();
         hlsRef.current = null;
@@ -159,6 +177,7 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
       return () => {
         video.pause();
         video.removeEventListener("loadedmetadata", playWhenReady);
+        video.removeEventListener("error", handleVideoError);
         video.removeAttribute("src");
         video.load();
         hlsRef.current = null;
@@ -167,6 +186,7 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
 
     if (!Hls.isSupported()) {
       reportError("Trình duyệt này không hỗ trợ HLS trực tiếp.");
+      video.removeEventListener("error", handleVideoError);
       return;
     }
 
@@ -191,6 +211,10 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
     });
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (!data.fatal) return;
+      if (canFallbackToProxy && !forceProxy) {
+        setForceProxy(true);
+        return;
+      }
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRecoveries < 1) {
         networkRecoveries += 1;
         hls?.startLoad();
@@ -206,10 +230,11 @@ export function HlsPlayer({ stream, posterUrl, title, isLive = false, initialTim
 
     return () => {
       video.removeEventListener("loadedmetadata", playWhenReady);
+      video.removeEventListener("error", handleVideoError);
       hls?.destroy();
       hlsRef.current = null;
     };
-  }, [autoPlay, initialTime, onPlaybackError, preferredQuality, stream]);
+  }, [autoPlay, forceProxy, initialTime, onPlaybackError, preferredQuality, stream]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = playbackRate;

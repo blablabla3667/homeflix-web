@@ -7,6 +7,7 @@ import { CircleNotch, FilmStrip, Info, Play, Popcorn, Sparkle, Television, Warni
 import { ContinueWatchingRail } from "@/components/continue-watching-rail";
 import { HomeHeroBackdrop } from "@/components/home-hero-backdrop";
 import { HomeSourceReady } from "@/components/home-source-ready";
+import { HomeScrollReset } from "@/components/home-scroll-reset";
 import { MovieRail } from "@/components/movie-rail";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -58,6 +59,7 @@ export function HomeSourceClientPage({ source }: { source: ApiSource }) {
   };
 
   return <div className="hf-home">
+    <HomeScrollReset source={source} ready={state.status !== "loading"} />
     <SiteHeader />
     {loading ? <main id="main-content" className="hf-route-loading"><CircleNotch size={28} className="animate-spin" /><span>Đang tải thư viện {sourceLabels[source]}...</span></main> : error || !data ? <main id="main-content" className="hf-route-loading"><WarningCircle size={30} /><strong>Không tải được dữ liệu {sourceLabels[source]}</strong><span>{error || `${sourceLabels[source]} chưa trả về danh sách phim.`}</span><button type="button" className="hf-button hf-button--primary" onClick={retry}>Thử lại</button></main> : <HomeRemoteContent data={data} source={source} />}
     <SiteFooter source={source} />
