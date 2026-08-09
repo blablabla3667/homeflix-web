@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { FilmStrip, Info, Play, Popcorn, Sparkle, Television } from "@phosphor-icons/react/dist/ssr";
 import { ContinueWatchingRail } from "@/components/continue-watching-rail";
 import { HomeHeroBackdrop } from "@/components/home-hero-backdrop";
+import { HomeNguoncClientPage } from "@/components/home-nguonc-client-page";
 import { HomeSourceReady } from "@/components/home-source-ready";
 import { HomeScrollReset } from "@/components/home-scroll-reset";
 import { MovieRail } from "@/components/movie-rail";
@@ -28,6 +29,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
   const cookieStore = await cookies();
   const requestedSource = resolvedParams.source || "";
   const activeSourceParam = isApiSource(requestedSource) ? requestedSource : sourceFromCookie(cookieStore.get(defaultSourceCookieKey)?.value);
+  if (activeSourceParam === "nguonc") return <HomeNguoncClientPage />;
   const { activeSource, featured, featuredHasEpisodes, trendingMovies, newReleases, seriesMovies, singleMovies, animeMovies } = await getHomeData(activeSourceParam);
 
   if (!featured) {

@@ -9,6 +9,9 @@ const publicPaths = new Set([
   "/homeflix-logo.png",
   "/manifest.webmanifest",
   "/sw.js",
+  "/tv-auth",
+  "/tv/login",
+  "/tv/activate",
 ]);
 
 export async function proxy(request: NextRequest) {

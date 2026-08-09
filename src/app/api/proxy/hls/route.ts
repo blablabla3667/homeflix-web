@@ -33,6 +33,9 @@ export async function GET(request: NextRequest) {
     const isPlaylistHint = effectiveTarget.pathname.toLowerCase().endsWith(".m3u8") || /mpegurl|m3u8/i.test(contentType);
     const inspected = isPlaylistHint ? { playlist: await upstream.text() } : await inspectUnknownBody(upstream.body);
     if (!inspected.playlist) {
+      if (inspected.looksLikeHtml || /text\/html|application\/json/i.test(contentType)) {
+        return proxyError("STREAM_MANIFEST_FAILED", "Upstream không trả về playlist HLS; nhận được HTML/JSON từ player wrapper.", 502, requestId);
+      }
       return new NextResponse(inspected.body, { status: upstream.status, headers: mediaHeaders(contentType || "application/octet-stream", upstream.headers, requestId) });
     }
 
@@ -167,13 +170,20 @@ function proxyError(code: string, error: string, status: number, requestId: stri
   return NextResponse.json({ error, code, requestId }, { status, headers: { "Cache-Control": "no-store, max-age=0", "X-HomeFlix-Request-Id": requestId } });
 }
 
-async function inspectUnknownBody(body: ReadableStream<Uint8Array> | null): Promise<{ playlist?: string; body?: ReadableStream<Uint8Array> | null }> {
+async function inspectUnknownBody(body: ReadableStream<Uint8Array> | null): Promise<{ playlist?: string; body?: ReadableStream<Uint8Array> | null; looksLikeHtml?: boolean }> {
   if (!body) return { body: null };
   const reader = body.getReader();
   const first = await reader.read();
   if (first.done || !first.value) return { body: null };
   const prefix = Buffer.from(first.value).toString("utf8");
-  if (!prefix.includes("#EXTM3U") && !prefix.includes("#ENC-AESGCM")) return { body: prependChunk(first.value, reader) };
+  if (!prefix.includes("#EXTM3U") && !prefix.includes("#ENC-AESGCM")) {
+    const normalizedPrefix = prefix.trimStart().toLowerCase();
+    const looksLikeHtml = normalizedPrefix.startsWith("<!doctype html")
+      || normalizedPrefix.startsWith("<html")
+      || normalizedPrefix.startsWith("<head")
+      || normalizedPrefix.startsWith("<script");
+    return { body: prependChunk(first.value, reader), ...(looksLikeHtml ? { looksLikeHtml: true } : {}) };
+  }
 
   const chunks = [Buffer.from(first.value)];
   while (true) {

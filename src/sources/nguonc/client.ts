@@ -164,7 +164,7 @@ function categoryFallback(slug: string): { formatId?: string; genreId?: string }
 async function getFilterToken(): Promise<string> {
   try {
     const html = await fetchNguoncHtml("https://phim.nguonc.com/");
-    const token = /Hn_Framework\s*=\s*\{[\s\S]*?_token:\s*["']([^"']+)["']/i.exec(html)?.[1]?.trim();
+    const token = /Hn_Framework\s*=\s*\{[\s\S]*?_token\s*:\s*["']([^"']+)["']/i.exec(html)?.[1]?.trim();
     if (token) return token;
   } catch {
     // Use the last known token when the landing page is temporarily unavailable.

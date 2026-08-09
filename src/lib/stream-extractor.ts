@@ -1,36 +1,50 @@
 import { Buffer } from "node:buffer";
-import type { ApiSource } from "@/sources/types";
+import { type ApiSource } from "@/sources/types";
 import { isAllowedPublicUrl } from "@/lib/public-url";
 
 export type ExtractedStream = {
   type: "hls" | "mp4";
   url: string;
   hash?: string;
+  refererOrigin?: string;
 };
 
 const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 HomeFlix";
 
 export async function extractEmbedStream(rawUrl: string, source: ApiSource): Promise<ExtractedStream> {
   const embedUrl = parsePublicUrl(rawUrl);
+  const refererOrigin = source === "nguonc" ? "https://phim.nguonc.com" : embedUrl.origin;
+  const wrapped = extractWrappedStream(embedUrl);
+  if (wrapped) return { ...wrapped, refererOrigin };
   const direct = streamFromUrl(embedUrl.toString());
-  if (direct) return direct;
+  if (direct) return { ...direct, refererOrigin };
 
   const response = await fetchWithRedirects(embedUrl, source);
   const effectiveUrl = response.url;
   const contentType = response.response.headers.get("content-type") || "";
   const body = await response.response.text();
   const startsWithPlaylist = /^\uFEFF?\s*#EXTM3U(?:\r?\n|$)/.test(body);
-  if (/mpegurl|m3u8/i.test(contentType) || startsWithPlaylist) return { type: "hls", url: effectiveUrl, ...(readHash(effectiveUrl) ? { hash: readHash(effectiveUrl) } : {}) };
-  if (/video\/mp4/i.test(contentType)) return { type: "mp4", url: effectiveUrl };
+  if (/mpegurl|m3u8/i.test(contentType) || startsWithPlaylist) return { type: "hls", url: effectiveUrl, refererOrigin, ...(readHash(effectiveUrl) ? { hash: readHash(effectiveUrl) } : {}) };
+  if (/video\/mp4/i.test(contentType)) return { type: "mp4", url: effectiveUrl, refererOrigin };
 
   if (source === "nguonc") {
     const nguoncStream = extractNguoncStream(body, effectiveUrl);
-    if (nguoncStream) return nguoncStream;
+    if (nguoncStream) return { ...nguoncStream, refererOrigin };
   }
 
   const genericStream = extractGenericStream(body, effectiveUrl);
-  if (genericStream) return genericStream;
+  if (genericStream) return { ...genericStream, refererOrigin };
   throw new Error("Không tìm thấy direct HLS trong nguồn embed.");
+}
+
+function extractWrappedStream(url: URL): ExtractedStream | null {
+  for (const key of ["url", "file", "src", "source", "m3u8", "link"]) {
+    const value = url.searchParams.get(key)?.trim();
+    if (!value || value === url.toString()) continue;
+    const stream = streamFromUrl(value, url.toString());
+    if (stream) return stream;
+  }
+  return null;
 }
 
 async function fetchWithRedirects(input: URL, source: ApiSource): Promise<{ response: Response; url: string }> {
@@ -109,8 +123,8 @@ function streamFromUrl(value: string, baseUrl?: string): ExtractedStream | null 
   try { url = new URL(decodeHtml(value).trim(), baseUrl); } catch { return null; }
   if (!isAllowedPublicUrl(url)) return null;
   const hash = readHash(url.toString());
-  if (/\.m3u8(?:$|[?#])/i.test(url.toString())) return { type: "hls", url: url.toString(), ...(hash ? { hash } : {}) };
-  if (/\.mp4(?:$|[?#])/i.test(url.toString())) return { type: "mp4", url: url.toString(), ...(hash ? { hash } : {}) };
+  if (/\.m3u8$/i.test(url.pathname)) return { type: "hls", url: url.toString(), ...(hash ? { hash } : {}) };
+  if (/\.mp4$/i.test(url.pathname)) return { type: "mp4", url: url.toString(), ...(hash ? { hash } : {}) };
   if (looksLikeStreamUrl(url.toString())) return { type: "hls", url: url.toString(), ...(hash ? { hash } : {}) };
   return null;
 }
@@ -119,7 +133,9 @@ function looksLikeStreamUrl(value: string): boolean {
   let lower: string;
   try {
     const parsed = new URL(value);
-    lower = `${parsed.pathname}${parsed.search}`.toLowerCase();
+    // Do not inspect query values here: a player wrapper can contain
+    // "?url=https://.../index.m3u8" while serving HTML itself.
+    lower = parsed.pathname.toLowerCase();
   } catch {
     lower = value.toLowerCase();
   }

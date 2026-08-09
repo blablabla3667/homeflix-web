@@ -8,6 +8,7 @@ import { MovieCard } from "@/components/movie-card";
 import { catalogFilterConfig, getCatalogFilterLabel, getCatalogFilterOptions, getCatalogFilterRequestValue, type CatalogFilterKey, type CatalogFilterOption } from "@/lib/catalog-filter-config";
 import { readAppSettings, saveAppSettings } from "@/services/settings/settings-storage";
 import { clearSearchHistory, listSearchHistory, removeSearchHistory, saveSearchHistory, type SearchHistoryItem } from "@/services/search/search-history";
+import { fetchNguoncBrowserMovies } from "@/sources/nguonc/browser-client";
 import { apiSources, isApiSource, type ApiSource, type Movie, type MoviePage } from "@/sources/types";
 
 const sourceLabels: Record<ApiSource, string> = { nguonc: "NguonC", ophim: "OPhim", kkphim: "KKPhim" };
@@ -38,6 +39,11 @@ function buildRequestParams(source: ApiSource, mode: "explore" | "search", query
   const countryValue = getCatalogFilterRequestValue(source, "country", filters.country);
   const yearValue = getCatalogFilterRequestValue(source, "year", filters.year);
   const sortValue = getCatalogFilterRequestValue(source, "sort", filters.sort);
+  if (source === "nguonc" && typeValue === "hoat-hinh" && !genreValue && !countryValue && !yearValue) {
+    params.set("action", "category");
+    params.set("slug", "hoat-hinh");
+    return params;
+  }
   if (typeValue || genreValue || countryValue || yearValue || sortValue) {
     params.set("action", "filter");
     if (typeValue) params.set("formatId", typeValue);
@@ -158,12 +164,7 @@ export function SourceBrowser({ mode, initialQuery = "" }: { mode: "explore" | "
       loadingTimer = null;
     }, 0);
     const params = buildRequestParams(displaySource, mode, activeQuery, page, filters);
-    fetch(`/api/sources/${displaySource}?${params}`, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json() as MoviePage & { error?: string };
-        if (!response.ok) throw new Error(body.error || "Không thể tải danh sách phim");
-        return body;
-      })
+    fetchCatalogPage(displaySource, params, controller.signal)
       .then((body) => {
         const nextItems = sortMovies(body.items || [], filters.sort);
         setError("");
@@ -357,6 +358,49 @@ export function SourceBrowser({ mode, initialQuery = "" }: { mode: "explore" | "
       </div></div> : null}
     </main>
   );
+}
+
+async function fetchCatalogPage(source: ApiSource, params: URLSearchParams, signal: AbortSignal): Promise<MoviePage> {
+  const directRequest = getNguoncBrowserRequest(params, signal);
+  if (source === "nguonc" && directRequest) {
+    try {
+      return await fetchNguoncBrowserMovies(directRequest);
+    } catch (directError) {
+      if (signal.aborted) throw directError;
+      // Fall through to the same-origin function for environments where
+      // NguonC's public API changes its CORS policy.
+    }
+  }
+
+  const response = await fetch(`/api/sources/${source}?${params}`, { signal });
+  if (response.ok) return await response.json() as MoviePage;
+
+  if (source === "nguonc" && (response.status === 403 || response.status === 502)) {
+    if (directRequest) return fetchNguoncBrowserMovies(directRequest);
+  }
+
+  const body = await response.json() as { error?: string };
+  throw new Error(body.error || "Không thể tải danh sách phim");
+}
+
+function getNguoncBrowserRequest(params: URLSearchParams, signal: AbortSignal) {
+  const page = readPositivePage(params.get("page"));
+  const action = params.get("action");
+  if (action === "new") return { action, page, signal } as const;
+  if (action === "category") {
+    const slug = params.get("slug");
+    if (slug) return { action, slug, page, signal } as const;
+  }
+  if (action === "search") {
+    const keyword = params.get("keyword");
+    if (keyword) return { action, keyword, page, signal } as const;
+  }
+  return null;
+}
+
+function readPositivePage(value: string | null): number {
+  const page = Number(value || "1");
+  return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
 function sortMovies(items: Movie[], sort: string): Movie[] {

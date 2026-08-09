@@ -155,6 +155,7 @@ export const catalogFilterConfig: Record<ApiSource, SourceCatalogFilterConfig> =
       { label: "Phim Lẻ", value: "single", requestValue: "4" },
       { label: "TV Shows", value: "tvshows", requestValue: "5" },
       { label: "Đang Chiếu", value: "airing", requestValue: "163" },
+      { label: "Hoạt Hình", value: "hoathinh", requestValue: "hoat-hinh" },
     ],
     category: nguoncGenres,
     country: nguoncCountries,

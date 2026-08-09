@@ -4548,7 +4548,33 @@ body { font-size: 16px; }
 }
 
 .hf-tv-auth-page--activate {
-  background: radial-gradient(circle at 50% 0%, rgba(240, 68, 85, 0.1), transparent 38%), #08090b;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 12%, rgba(240, 68, 85, 0.16), transparent 30%),
+    radial-gradient(circle at 88% 88%, rgba(109, 75, 255, 0.15), transparent 34%),
+    #08090b;
+}
+
+.hf-tv-auth-page--activate::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+  content: "";
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 68%);
+  pointer-events: none;
+}
+
+.hf-tv-auth-page--activate > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hf-tv-auth-page--activate .hf-tv-auth-card {
+  width: min(100%, 620px);
+  background: linear-gradient(145deg, rgba(25, 27, 35, 0.94), rgba(14, 15, 20, 0.92));
 }
 
 .hf-tv-auth-brand {
@@ -4824,12 +4850,173 @@ body { font-size: 16px; }
 .hf-tv-activate-form input::placeholder { color: rgba(255, 255, 255, 0.2); }
 .hf-tv-activate-form .hf-button { width: 100%; min-height: 50px; margin-top: 4px; }
 
+.hf-tv-login-form {
+  width: 100%;
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--hf-line);
+  text-align: left;
+}
+
+.hf-tv-login-form__device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px;
+  border: 1px solid rgba(240, 68, 85, 0.24);
+  border-radius: 14px;
+  background: rgba(240, 68, 85, 0.06);
+}
+
+.hf-tv-login-form__device-icon {
+  display: grid;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(240, 68, 85, 0.3);
+  border-radius: 12px;
+  background: rgba(240, 68, 85, 0.12);
+  color: var(--hf-red-soft);
+}
+
+.hf-tv-login-form__device > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.hf-tv-login-form__eyebrow {
+  color: var(--hf-red-soft);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.hf-tv-login-form__device strong {
+  overflow: hidden;
+  color: #fff;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hf-tv-login-form__device > div > span:last-child {
+  overflow: hidden;
+  color: var(--hf-dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hf-tv-login-form__device b {
+  color: #fff;
+  letter-spacing: 0.14em;
+}
+
+.hf-tv-login-form > form {
+  display: grid;
+  gap: 15px;
+  margin-top: 18px;
+}
+
+.hf-tv-login-form label {
+  display: grid;
+  gap: 8px;
+  color: var(--hf-copy);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hf-tv-login-form__input {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--hf-line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+  color: var(--hf-dim);
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.hf-tv-login-form__input:focus-within {
+  border-color: rgba(240, 68, 85, 0.68);
+  background: rgba(240, 68, 85, 0.05);
+  box-shadow: 0 0 0 3px rgba(240, 68, 85, 0.1);
+}
+
+.hf-tv-login-form__input input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+}
+
+.hf-tv-login-form__input input::placeholder { color: rgba(255, 255, 255, 0.28); }
+
+.hf-tv-login-form__input button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--hf-dim);
+}
+
+.hf-tv-login-form__input button:hover,
+.hf-tv-login-form__input button:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.hf-tv-login-form__submit {
+  width: 100%;
+  min-height: 52px;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.hf-tv-login-form__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px solid rgba(240, 68, 85, 0.34);
+  border-radius: 11px;
+  background: rgba(240, 68, 85, 0.08);
+  color: #ffb4bb;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.hf-tv-login-form__note {
+  margin: 15px 0 0;
+  color: var(--hf-dim);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+
 @media (max-width: 520px) {
   .hf-tv-auth-card { padding: 28px 20px; }
   .hf-tv-auth-card h1 { font-size: clamp(2.2rem, 11vw, 3.4rem); }
   .hf-tv-auth-brand { display: grid; justify-items: center; gap: 9px; }
   .hf-tv-auth-brand small { padding: 0; border: 0; }
   .hf-tv-auth-code strong { font-size: 20px; }
+  .hf-tv-login-form__device { align-items: flex-start; }
+  .hf-tv-login-form__device strong,
+  .hf-tv-login-form__device > div > span:last-child { white-space: normal; }
 }
 
 .hf-route-loading {

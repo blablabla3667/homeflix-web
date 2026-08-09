@@ -7,7 +7,16 @@ export function isApiSource(value: string): value is ApiSource {
 }
 
 export function isDirectMediaUrl(value?: string): boolean {
-  return /\.(?:m3u8|mp4)(?:$|[?#])/i.test(value?.trim() || "");
+  const raw = value?.trim() || "";
+  if (!raw) return false;
+  try {
+    // A number of providers wrap a real manifest in a player URL such as
+    // /player/?url=https://.../index.m3u8. Only the URL pathname identifies
+    // the resource itself; checking the whole string misclassifies wrappers.
+    return /\.(?:m3u8|mp4)$/i.test(new URL(raw).pathname);
+  } catch {
+    return /\.(?:m3u8|mp4)(?:$|[?#])/i.test(raw);
+  }
 }
 
 export interface Movie {

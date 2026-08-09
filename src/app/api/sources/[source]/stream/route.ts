@@ -24,11 +24,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ sour
     const stream = await resolveStreamCandidates(streamCandidates, rawSource);
     const target = new URL(stream.url);
     if (!isAllowedPublicUrl(target)) throw new Error("Playback URL không được phép.");
-    // The embed page is fetched with the source referer, but the HLS endpoint
-    // validates the embed host itself (for example embed1.streamc.xyz).
-    // Keep the upstream origin in the playback token for the manifest and
-    // every rewritten segment request.
-    const refererOrigin = target.origin;
+    // Keep the wrapper page's origin when a provider exposes the actual
+    // manifest through a player page (for example player.phimapi.com). The
+    // player uses that page as Referer when it requests the nested manifest.
+    const refererOrigin = stream.refererOrigin || target.origin;
     const issued = issuePlaybackToken({ source: rawSource, type: stream.type, url: target.toString(), hash: stream.hash, refererOrigin });
     return Response.json({ type: stream.type, token: issued.token, host: issued.host, expiresAt: issued.expiresAt, requestId }, {
       headers: { "Cache-Control": "no-store, max-age=0", "X-HomeFlix-Request-Id": requestId },
