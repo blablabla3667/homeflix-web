@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { ArrowLeft, Clock, FilmStrip, User, UserList } from "@phosphor-icons/react/dist/ssr";
 import { notFound } from "next/navigation";
-import { RoutePlaceholder } from "@/components/route-placeholder";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { CornerFrame } from "@/components/ui/corner-frame";
@@ -15,12 +14,14 @@ import { getMovieSource } from "@/sources/registry";
 import { isApiSource } from "@/sources/types";
 import type { MovieDetail } from "@/sources/types";
 import { getOptimizedImageUrl } from "@/lib/image-optimizer";
+import { BrowserMovieDetail } from "@/features/movie/browser-movie-detail";
 
 const getMovieDetail = cache(async (source: "nguonc" | "ophim" | "kkphim", slug: string) => getMovieSource(source).getMovieDetail({ slug }));
 
 export async function generateMetadata({ params }: { params: Promise<{ source: string; slug: string }> }): Promise<Metadata> {
   const { source, slug } = await params;
   if (!isApiSource(source)) return { title: "Phim không tồn tại" };
+  if (source === "nguonc") return { title: "HomeFlix" };
   try {
     const movie = await getMovieDetail(source, slug);
     if (!movie) return { title: "Không tìm thấy phim" };
@@ -40,6 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ source: s
 export default async function MovieDetailPage({ params }: { params: Promise<{ source: string; slug: string }> }) {
   const { source, slug } = await params;
   if (!isApiSource(source)) notFound();
+  if (source === "nguonc") return <BrowserMovieDetail source={source} slug={slug} mode="detail" />;
   let movie: MovieDetail | null = null;
   let errorMessage = "";
   try {
@@ -47,8 +49,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ so
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : "Nguồn đang tạm thời không phản hồi.";
   }
-  if (errorMessage) return <RoutePlaceholder eyebrow={`${source} / detail`} title="Không tải được detail" description={errorMessage} action="Thử lại từ trang chủ" />;
-  if (!movie) return <RoutePlaceholder eyebrow={`${source} / detail`} title="Không tìm thấy phim" description="Nguồn không trả về detail cho slug này." />;
+  if (errorMessage || !movie) return <BrowserMovieDetail source={source} slug={slug} mode="detail" fallbackMessage={errorMessage || "Nguồn không trả về detail cho slug này."} />;
   return <MovieDetailView movie={movie} />;
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { RoutePlaceholder } from "@/components/route-placeholder";
+import { BrowserMovieDetail } from "@/features/movie/browser-movie-detail";
 import { PlayerPage } from "@/features/player/player-page";
 import { getMovieSource } from "@/sources/registry";
 import { isApiSource, type MovieDetail } from "@/sources/types";
@@ -11,6 +12,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { source, slug } = await params;
   const query = await searchParams;
   if (!isApiSource(source)) return { title: "Player không tồn tại" };
+  if (source === "nguonc") return { title: "HomeFlix" };
   try {
     const movie = await getMovieDetail(source, slug);
     if (!movie) return { title: "Không tìm thấy phim" };
@@ -25,6 +27,7 @@ export default async function WatchPage({ params, searchParams }: { params: Prom
   const { source, slug } = await params;
   const query = await searchParams;
   if (!isApiSource(source)) return <RoutePlaceholder eyebrow="Player" title="Nguồn không hợp lệ" description="Source này chưa được đăng ký trong HomeFlix." />;
+  if (source === "nguonc") return <BrowserMovieDetail source={source} slug={slug} mode="watch" initialEpisode={query.episode} />;
   let movie = null;
   let errorMessage = "";
   try {
@@ -32,8 +35,7 @@ export default async function WatchPage({ params, searchParams }: { params: Prom
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : "Nguồn đang tạm thời không phản hồi.";
   }
-  if (errorMessage) return <RoutePlaceholder eyebrow={`${source} / player`} title="Không tải được player" description={errorMessage} />;
-  if (!movie) return <RoutePlaceholder eyebrow={`${source} / player`} title="Không tìm thấy phim" description="Nguồn không trả về episode cho slug này." />;
+  if (errorMessage || !movie) return <BrowserMovieDetail source={source} slug={slug} mode="watch" initialEpisode={query.episode} fallbackMessage={errorMessage || "Nguồn không trả về episode cho slug này."} />;
   return <PlayerPage movie={toPlayerMovie(movie)} initialEpisode={query.episode} />;
 }
 
@@ -45,6 +47,8 @@ function toPlayerMovie(movie: MovieDetail): MovieDetail {
       episodes: server.episodes.map((episode) => ({
         name: episode.name,
         ...(episode.slug ? { slug: episode.slug } : {}),
+        ...(episode.m3u8Url ? { m3u8Url: episode.m3u8Url } : {}),
+        ...(episode.embedUrl ? { embedUrl: episode.embedUrl } : {}),
       })),
     })),
   };
