@@ -2,7 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { accessCookieName, isAccessGateConfigured, isValidAccessCookie } from "@/lib/access-gate";
 import { updateSupabaseSession } from "@/lib/supabase/middleware";
 
-const publicPaths = new Set(["/access", "/api/access", "/favicon.ico", "/homeflix-logo.png"]);
+const publicPaths = new Set([
+  "/access",
+  "/api/access",
+  "/favicon.ico",
+  "/homeflix-logo.png",
+  "/manifest.webmanifest",
+  "/sw.js",
+]);
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
