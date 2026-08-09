@@ -22,7 +22,9 @@ export async function getHomeData(sourceParam?: ApiSource) {
 
   const allActiveMovies = dedupeMovies([...newMovies, ...newMoviesPage2, ...seriesMovies, ...singleMovies, ...animeMovies]);
   const first = allActiveMovies[0];
-  const featuredDetail = first ? await client.getMovieDetail({ slug: first.slug }).catch(() => null) : null;
+  // The catalog is the critical path for the homepage. A slow detail/HTML request
+  // must not make a Netlify serverless render wait until its function timeout.
+  const featuredDetail = first ? await withTimeout(client.getMovieDetail({ slug: first.slug }), 3_500) : null;
   const featuredHasEpisodes = Boolean(featuredDetail?.episodes.some((server) => server.episodes.length > 0));
   const featured: Movie | null = first ? {
     ...first,
@@ -40,6 +42,22 @@ export async function getHomeData(sourceParam?: ApiSource) {
     singleMovies: singleMovies.length ? singleMovies.slice(0, 12) : allActiveMovies.slice(5, 15),
     animeMovies: animeMovies.length ? animeMovies.slice(0, 12) : allActiveMovies.slice(10, 20),
   };
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function dedupeMovies(movies: Movie[]) {

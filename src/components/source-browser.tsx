@@ -182,6 +182,7 @@ export function SourceBrowser({ mode, initialQuery = "" }: { mode: "explore" | "
         }
         if (!controller.signal.aborted) {
           setLoading(false);
+          window.dispatchEvent(new CustomEvent("homeflix:source-ready", { detail: { source: displaySource } }));
         }
       });
     return () => {
@@ -235,6 +236,7 @@ export function SourceBrowser({ mode, initialQuery = "" }: { mode: "explore" | "
   };
 
   const handleSourceChange = (newSource: ApiSource) => {
+    window.dispatchEvent(new CustomEvent("homeflix:source-loading", { detail: { source: newSource } }));
     setSource(newSource);
     setLoading(true);
     setFilterOpen(false);

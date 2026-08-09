@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { FilmStrip, Info, Play, Popcorn, Sparkle, Television } from "@phosphor-icons/react/dist/ssr";
 import { ContinueWatchingRail } from "@/components/continue-watching-rail";
 import { HomeHeroBackdrop } from "@/components/home-hero-backdrop";
+import { HomeSourceReady } from "@/components/home-source-ready";
 import { HomeScrollReset } from "@/components/home-scroll-reset";
 import { MovieRail } from "@/components/movie-rail";
 import { RoutePlaceholder } from "@/components/route-placeholder";
@@ -39,6 +40,7 @@ export default async function HomePage({ searchParams }: { searchParams?: Promis
   return (
     <div className="hf-home">
       <HomeScrollReset />
+      <HomeSourceReady source={activeSource} />
       <SiteHeader />
       <main id="main-content">
         <section className="hf-home-hero" data-header-scroll-target>

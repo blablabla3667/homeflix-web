@@ -6,18 +6,46 @@ import { mapDetail, mapFilteredHtml, mapList } from "@/sources/nguonc/mapper";
 const apiBaseUrl = "https://phim.nguonc.com/api";
 const filterPageUrl = "https://phim.nguonc.com/danh-sach-phim";
 const fallbackFilterToken = "Jebj1wXFKhwl37wNIrmwjR8pXrdS2zJfeHrpwHot";
-const nguoncBrowserRequestInit: RequestInit = {
+type NextRequestInit = RequestInit & { next?: { revalidate?: number } };
+
+// These requests run on the Netlify server, not in a browser. Sending browser-only
+// Sec-Fetch/Origin headers makes NguonC's edge protection treat the request as a
+// forged same-origin browser request. The mobile app uses the API without them.
+const nguoncApiRequestInit: NextRequestInit = {
+  next: { revalidate: 120 },
+  headers: {
+    Accept: "application/json, text/plain, */*",
+    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
+    "User-Agent": "HomeFlix Web/1.0",
+  },
+};
+
+const nguoncDetailRequestInit: RequestInit = {
   cache: "no-store",
   headers: {
     Accept: "application/json, text/plain, */*",
     "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
-    "Cache-Control": "no-cache",
-    Origin: "https://phim.nguonc.com",
+    "User-Agent": "HomeFlix Web/1.0",
+  },
+};
+
+const nguoncPageRequestInit: RequestInit = {
+  cache: "no-store",
+  headers: {
+    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
     Referer: "https://phim.nguonc.com/",
-    "Sec-Fetch-Dest": "empty",
-    "Sec-Fetch-Mode": "cors",
-    "Sec-Fetch-Site": "same-origin",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+  },
+};
+
+const nguoncAjaxRequestInit: RequestInit = {
+  cache: "no-store",
+  headers: {
+    Accept: "application/json",
+    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
+    Referer: "https://phim.nguonc.com/",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
   },
 };
 
@@ -25,13 +53,24 @@ export const nguoncClient: MovieSourceClient = {
   source: "nguonc",
 
   async getNewMovies({ page = 1 } = {}): Promise<MoviePage> {
-    const response = await fetchSourceJson<NguonCListResponse>(`${apiBaseUrl}/films/phim-moi-cap-nhat?page=${page}`, nguoncBrowserRequestInit, "nguonc");
-    return mapList(response, page);
+    return withAjaxFallback(
+      async () => {
+        const response = await fetchSourceJson<NguonCListResponse>(`${apiBaseUrl}/films/phim-moi-cap-nhat?page=${page}`, nguoncApiRequestInit, "nguonc");
+        return mapList(response, page);
+      },
+      () => nguoncClient.getFilteredMovies({ sort: "new", page }),
+    );
   },
 
   async getMoviesByCategory({ slug, page = 1 }): Promise<MoviePage> {
-    const response = await fetchSourceJson<NguonCListResponse>(`${apiBaseUrl}/films/danh-sach/${encodeURIComponent(slug)}?page=${page}`, nguoncBrowserRequestInit, "nguonc");
-    return mapList(response, page);
+    const fallback = categoryFallback(slug);
+    return withAjaxFallback(
+      async () => {
+        const response = await fetchSourceJson<NguonCListResponse>(`${apiBaseUrl}/films/danh-sach/${encodeURIComponent(slug)}?page=${page}`, nguoncApiRequestInit, "nguonc");
+        return mapList(response, page);
+      },
+      () => fallback ? nguoncClient.getFilteredMovies({ ...fallback, page }) : nguoncClient.getNewMovies({ page }),
+    );
   },
 
   async getFilteredMovies({ formatId, genreId, countryId, yearId, sort = "new", page = 1 } = {}): Promise<MoviePage> {
@@ -46,9 +85,9 @@ export const nguoncClient: MovieSourceClient = {
       "cats[47]": normalizeId(countryId, countrySlugs),
     })).toString();
     const response = await fetchSourceJson<NguonCFilterResponse>(`${filterPageUrl}?${query}`, {
-      ...nguoncBrowserRequestInit,
+      ...nguoncAjaxRequestInit,
       headers: {
-        ...nguoncBrowserRequestInit.headers,
+        ...nguoncAjaxRequestInit.headers,
         _token: await getFilterToken(),
         "X-Requested-With": "XMLHttpRequest",
         Accept: "application/json",
@@ -60,13 +99,13 @@ export const nguoncClient: MovieSourceClient = {
   },
 
   async searchMovies({ keyword, page = 1 }): Promise<MoviePage> {
-    const response = await fetchSourceJson<NguonCListResponse>(`${apiBaseUrl}/films/search?keyword=${encodeURIComponent(keyword)}&page=${page}`, nguoncBrowserRequestInit, "nguonc");
+    const response = await fetchSourceJson<NguonCListResponse>(`${apiBaseUrl}/films/search?keyword=${encodeURIComponent(keyword)}&page=${page}`, nguoncApiRequestInit, "nguonc");
     return mapList(response, page);
   },
 
   async getMovieDetail({ slug }): Promise<MovieDetail | null> {
     const [response, html] = await Promise.all([
-      fetchSourceJson<NguonCDetailResponse>(`${apiBaseUrl}/film/${encodeURIComponent(slug)}`, nguoncBrowserRequestInit, "nguonc"),
+      fetchSourceJson<NguonCDetailResponse>(`${apiBaseUrl}/film/${encodeURIComponent(slug)}`, nguoncDetailRequestInit, "nguonc"),
       fetchNguoncHtml(`https://phim.nguonc.com/phim/${encodeURIComponent(slug)}`).catch(() => "")
     ]);
     const detail = mapDetail(response);
@@ -87,7 +126,38 @@ export function parseNguoncResponse(value: unknown) {
 }
 
 export function fetchNguoncHtml(url: string) {
-  return fetchSourceText(url, nguoncBrowserRequestInit, "nguonc");
+  return fetchSourceText(url, nguoncPageRequestInit, "nguonc");
+}
+
+async function withAjaxFallback(primary: () => Promise<MoviePage>, fallback: () => Promise<MoviePage>): Promise<MoviePage> {
+  let primaryResult: MoviePage | null = null;
+  let primaryError: unknown;
+
+  try {
+    primaryResult = await primary();
+    if (primaryResult.items.length > 0) return primaryResult;
+  } catch (error) {
+    primaryError = error;
+  }
+
+  try {
+    const fallbackResult = await fallback();
+    if (fallbackResult.items.length > 0 || !primaryError) return fallbackResult;
+  } catch {
+    // Preserve the primary API error below so the route reports the useful source.
+  }
+
+  if (primaryResult) return primaryResult;
+  throw primaryError instanceof Error ? primaryError : new Error("NguonC không trả về dữ liệu");
+}
+
+function categoryFallback(slug: string): { formatId?: string; genreId?: string } | null {
+  if (slug === "phim-bo") return { formatId: "phim-bo" };
+  if (slug === "phim-le") return { formatId: "phim-le" };
+  if (slug === "tv-shows") return { formatId: "tv-shows" };
+  if (slug === "dang-chieu") return { formatId: "dang-chieu" };
+  if (slug === "hoat-hinh") return { genreId: "hoat-hinh" };
+  return null;
 }
 
 async function getFilterToken(): Promise<string> {

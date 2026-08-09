@@ -96,6 +96,10 @@ export function SiteHeader({ desktopHidden = false }: { desktopHidden?: boolean 
   }, [pathname]);
 
   const handleSourceSelect = (sourceId: ApiSource) => {
+    const sourceContentRoute = pathname === "/" || pathname.startsWith("/explore") || pathname.startsWith("/search");
+    if (sourceContentRoute) {
+      window.dispatchEvent(new CustomEvent("homeflix:source-loading", { detail: { source: sourceId } }));
+    }
     setActiveSource(sourceId);
     const updated = { ...settings, defaultSource: sourceId };
     setSettings(updated);
