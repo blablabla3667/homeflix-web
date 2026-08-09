@@ -1,0 +1,16 @@
+[build]
+  command = "node scripts/clean-netlify-build.mjs && pnpm build --webpack"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  PNPM_FLAGS = "--shamefully-hoist"
+  NETLIFY_NEXT_SKEW_PROTECTION = "true"
+  NEXT_PUBLIC_APP_URL = "https://homeflixvntv.netlify.app"
+
+# Set these values in Netlify > Project configuration > Environment variables.
+# Never commit secrets such as HOMEFLIX_STREAM_SECRET or SUPABASE_SERVICE_ROLE_KEY.
+# NEXT_PUBLIC_SUPABASE_URL=...
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+# HOMEFLIX_STREAM_SECRET=...
+# SUPABASE_SERVICE_ROLE_KEY=...

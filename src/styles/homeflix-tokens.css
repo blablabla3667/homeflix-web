@@ -1,0 +1,54 @@
+:root {
+  --hf-color-background: #08090b;
+  --hf-color-surface: #111318;
+  --hf-color-elevated: #171a20;
+  --hf-color-border: #23262e;
+  --hf-color-accent: #f04455;
+  --hf-color-accent-hover: #ff5b6b;
+  --hf-color-accent-active: #d6394a;
+  --hf-color-text-primary: #f6f7f8;
+  --hf-color-text-secondary: #a7abb3;
+  --hf-color-text-muted: #828894;
+  --hf-color-success: #2fb872;
+  --hf-color-warning: #e6a53a;
+  --hf-color-danger: #ef4444;
+  --hf-color-live: #c22b2b;
+
+  --hf-font-family: var(--font-homeflix-body), "Be Vietnam Pro", sans-serif;
+  --hf-font-size-body: 1rem;
+  --hf-font-size-meta: 0.8125rem;
+  --hf-font-size-control: 0.875rem;
+
+  --hf-space-1: 4px;
+  --hf-space-2: 8px;
+  --hf-space-3: 12px;
+  --hf-space-4: 16px;
+  --hf-space-6: 24px;
+  --hf-space-8: 32px;
+  --hf-space-12: 48px;
+  --hf-space-16: 64px;
+
+  --hf-radius-button: 10px;
+  --hf-radius-card: 14px;
+  --hf-radius-surface: 18px;
+  --hf-radius-pill: 999px;
+  --hf-shadow-card: 0 18px 42px rgba(0, 0, 0, 0.24);
+  --hf-shadow-overlay: 0 24px 72px rgba(0, 0, 0, 0.42);
+
+  --hf-shell-width: 1600px;
+  --hf-shell-gutter: 56px;
+  --hf-ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --hf-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --hf-z-controls: 20;
+  --hf-z-player-menu: 30;
+  --hf-z-header: 40;
+  --hf-z-drawer: 50;
+  --hf-z-toast: 60;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --hf-shell-gutter: 16px;
+  }
+}

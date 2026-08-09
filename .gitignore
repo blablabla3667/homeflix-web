@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.next-netlify/
+out/
+.pnpm-store/
+.npm-cache/
+*.tsbuildinfo
+.env*
+!.env.example
+
+# Local Netlify folder
+.netlify
