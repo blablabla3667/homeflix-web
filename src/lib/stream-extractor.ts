@@ -13,28 +13,32 @@ const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 
 export async function extractEmbedStream(rawUrl: string, source: ApiSource): Promise<ExtractedStream> {
   const embedUrl = parsePublicUrl(rawUrl);
-  const refererOrigin = source === "nguonc" ? "https://phim.nguonc.com" : embedUrl.origin;
+  const embedRefererOrigin = source === "nguonc" ? "https://phim.nguonc.com" : embedUrl.origin;
   const wrapped = extractWrappedStream(embedUrl);
-  if (wrapped) return { ...wrapped, refererOrigin };
+  if (wrapped) return { ...wrapped, refererOrigin: streamRefererOrigin(wrapped.url, embedRefererOrigin) };
   const direct = streamFromUrl(embedUrl.toString());
-  if (direct) return { ...direct, refererOrigin };
+  if (direct) return { ...direct, refererOrigin: streamRefererOrigin(direct.url, embedRefererOrigin) };
 
   const response = await fetchWithRedirects(embedUrl, source);
   const effectiveUrl = response.url;
   const contentType = response.response.headers.get("content-type") || "";
   const body = await response.response.text();
   const startsWithPlaylist = /^\uFEFF?\s*#EXTM3U(?:\r?\n|$)/.test(body);
-  if (/mpegurl|m3u8/i.test(contentType) || startsWithPlaylist) return { type: "hls", url: effectiveUrl, refererOrigin, ...(readHash(effectiveUrl) ? { hash: readHash(effectiveUrl) } : {}) };
-  if (/video\/mp4/i.test(contentType)) return { type: "mp4", url: effectiveUrl, refererOrigin };
+  if (/mpegurl|m3u8/i.test(contentType) || startsWithPlaylist) return { type: "hls", url: effectiveUrl, refererOrigin: streamRefererOrigin(effectiveUrl, embedRefererOrigin), ...(readHash(effectiveUrl) ? { hash: readHash(effectiveUrl) } : {}) };
+  if (/video\/mp4/i.test(contentType)) return { type: "mp4", url: effectiveUrl, refererOrigin: streamRefererOrigin(effectiveUrl, embedRefererOrigin) };
 
   if (source === "nguonc") {
     const nguoncStream = extractNguoncStream(body, effectiveUrl);
-    if (nguoncStream) return { ...nguoncStream, refererOrigin };
+    if (nguoncStream) return { ...nguoncStream, refererOrigin: streamRefererOrigin(nguoncStream.url, embedRefererOrigin) };
   }
 
   const genericStream = extractGenericStream(body, effectiveUrl);
-  if (genericStream) return { ...genericStream, refererOrigin };
+  if (genericStream) return { ...genericStream, refererOrigin: streamRefererOrigin(genericStream.url, embedRefererOrigin) };
   throw new Error("Không tìm thấy direct HLS trong nguồn embed.");
+}
+
+function streamRefererOrigin(streamUrl: string, fallback: string): string {
+  try { return new URL(streamUrl).origin; } catch { return fallback; }
 }
 
 function extractWrappedStream(url: URL): ExtractedStream | null {

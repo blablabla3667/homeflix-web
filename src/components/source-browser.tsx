@@ -8,7 +8,7 @@ import { MovieCard } from "@/components/movie-card";
 import { catalogFilterConfig, getCatalogFilterLabel, getCatalogFilterOptions, getCatalogFilterRequestValue, type CatalogFilterKey, type CatalogFilterOption } from "@/lib/catalog-filter-config";
 import { readAppSettings, saveAppSettings } from "@/services/settings/settings-storage";
 import { clearSearchHistory, listSearchHistory, removeSearchHistory, saveSearchHistory, type SearchHistoryItem } from "@/services/search/search-history";
-import { fetchNguoncBrowserMovies } from "@/sources/nguonc/browser-client";
+import { fetchBrowserCatalog } from "@/sources/browser-catalog-client";
 import { apiSources, isApiSource, type ApiSource, type Movie, type MoviePage } from "@/sources/types";
 
 const sourceLabels: Record<ApiSource, string> = { nguonc: "NguonC", ophim: "OPhim", kkphim: "KKPhim" };
@@ -361,46 +361,19 @@ export function SourceBrowser({ mode, initialQuery = "" }: { mode: "explore" | "
 }
 
 async function fetchCatalogPage(source: ApiSource, params: URLSearchParams, signal: AbortSignal): Promise<MoviePage> {
-  const directRequest = getNguoncBrowserRequest(params, signal);
-  if (source === "nguonc" && directRequest) {
-    try {
-      return await fetchNguoncBrowserMovies(directRequest);
-    } catch (directError) {
-      if (signal.aborted) throw directError;
-      // Fall through to the same-origin function for environments where
-      // NguonC's public API changes its CORS policy.
-    }
+  try {
+    return await fetchBrowserCatalog(source, params, signal);
+  } catch (directError) {
+    if (signal.aborted) throw directError;
+    // Fall through to the same-origin function when a source changes its
+    // CORS policy or a direct browser request is temporarily unavailable.
   }
 
   const response = await fetch(`/api/sources/${source}?${params}`, { signal });
   if (response.ok) return await response.json() as MoviePage;
 
-  if (source === "nguonc" && (response.status === 403 || response.status === 502)) {
-    if (directRequest) return fetchNguoncBrowserMovies(directRequest);
-  }
-
   const body = await response.json() as { error?: string };
   throw new Error(body.error || "Không thể tải danh sách phim");
-}
-
-function getNguoncBrowserRequest(params: URLSearchParams, signal: AbortSignal) {
-  const page = readPositivePage(params.get("page"));
-  const action = params.get("action");
-  if (action === "new") return { action, page, signal } as const;
-  if (action === "category") {
-    const slug = params.get("slug");
-    if (slug) return { action, slug, page, signal } as const;
-  }
-  if (action === "search") {
-    const keyword = params.get("keyword");
-    if (keyword) return { action, keyword, page, signal } as const;
-  }
-  return null;
-}
-
-function readPositivePage(value: string | null): number {
-  const page = Number(value || "1");
-  return Number.isInteger(page) && page > 0 ? page : 1;
 }
 
 function sortMovies(items: Movie[], sort: string): Movie[] {

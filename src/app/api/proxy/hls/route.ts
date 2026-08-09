@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   const refererOrigin = parseRefererOrigin(payload.refererOrigin || "", target);
 
   try {
-    const fetched = await fetchStreamTarget(target, refererOrigin, request.headers.get("range") || "", payload.headers);
+    const fetched = await fetchStreamTarget(target, refererOrigin, request.headers.get("range") || "", payload.headers, payload.source);
     const upstream = fetched.response;
     const effectiveTarget = fetched.url;
     if (!upstream.ok) return proxyError("STREAM_MANIFEST_FAILED", `Upstream media trả về HTTP ${upstream.status}.`, upstream.status, requestId);
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-async function fetchStreamTarget(target: URL, refererOrigin: string, range: string, customHeaders?: { "User-Agent"?: string; Referer?: string; Origin?: string }): Promise<{ response: Response; url: URL }> {
+async function fetchStreamTarget(target: URL, refererOrigin: string, range: string, customHeaders?: { "User-Agent"?: string; Referer?: string; Origin?: string }, source?: "nguonc" | "ophim" | "kkphim" | "iptv"): Promise<{ response: Response; url: URL }> {
   const headers: Record<string, string> = {
     Accept: "*/*",
     Origin: customHeaders?.Origin || refererOrigin,
@@ -61,7 +61,7 @@ async function fetchStreamTarget(target: URL, refererOrigin: string, range: stri
   if (range) headers.Range = range;
   try {
     const fetched = await fetchWithRedirects(target, headers);
-    if (fetched.response.status === 403 && isStreamcHost(target.hostname) && refererOrigin !== target.origin) {
+    if (fetched.response.status === 403 && shouldRetryWithTargetOrigin(source, target, refererOrigin)) {
       return fetchWithRedirects(target, {
         ...headers,
         Origin: target.origin,
@@ -79,6 +79,11 @@ async function fetchStreamTarget(target: URL, refererOrigin: string, range: stri
       Referer: `${insecureTarget.origin}/`,
     });
   }
+}
+
+function shouldRetryWithTargetOrigin(source: "nguonc" | "ophim" | "kkphim" | "iptv" | undefined, target: URL, refererOrigin: string): boolean {
+  if (refererOrigin === target.origin) return false;
+  return source === "nguonc" || isStreamcHost(target.hostname);
 }
 
 async function fetchWithRedirects(initialTarget: URL, headers: Record<string, string>): Promise<{ response: Response; url: URL }> {

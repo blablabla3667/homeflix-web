@@ -4,7 +4,7 @@ import type { MoviePage } from "@/sources/types";
 
 const apiBaseUrl = "https://phim.nguonc.com/api";
 
-type BrowserMovieRequest =
+export type BrowserMovieRequest =
   | { action: "new"; page: number; signal?: AbortSignal }
   | { action: "category"; slug: string; page: number; signal?: AbortSignal }
   | { action: "search"; keyword: string; page: number; signal?: AbortSignal };
