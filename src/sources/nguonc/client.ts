@@ -8,15 +8,21 @@ const filterPageUrl = "https://phim.nguonc.com/danh-sach-phim";
 const fallbackFilterToken = "Jebj1wXFKhwl37wNIrmwjR8pXrdS2zJfeHrpwHot";
 type NextRequestInit = RequestInit & { next?: { revalidate?: number } };
 
-// These requests run on the Netlify server, not in a browser. Sending browser-only
-// Sec-Fetch/Origin headers makes NguonC's edge protection treat the request as a
-// forged same-origin browser request. The mobile app uses the API without them.
+const nguoncBrowserHeaders = {
+  "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
+  Referer: "https://phim.nguonc.com/",
+  Origin: "https://phim.nguonc.com",
+  // NguonC's edge accepts the same browser profile used by the mobile/web app.
+  // Keep Sec-Fetch-* out: those headers are browser-generated and spoofing them
+  // from a server function can trigger the edge protection.
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+};
+
 const nguoncApiRequestInit: NextRequestInit = {
   next: { revalidate: 120 },
   headers: {
     Accept: "application/json, text/plain, */*",
-    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
-    "User-Agent": "HomeFlix Web/1.0",
+    ...nguoncBrowserHeaders,
   },
 };
 
@@ -24,8 +30,7 @@ const nguoncDetailRequestInit: RequestInit = {
   cache: "no-store",
   headers: {
     Accept: "application/json, text/plain, */*",
-    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
-    "User-Agent": "HomeFlix Web/1.0",
+    ...nguoncBrowserHeaders,
   },
 };
 
@@ -33,9 +38,7 @@ const nguoncPageRequestInit: RequestInit = {
   cache: "no-store",
   headers: {
     Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
-    Referer: "https://phim.nguonc.com/",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+    ...nguoncBrowserHeaders,
   },
 };
 
@@ -43,9 +46,7 @@ const nguoncAjaxRequestInit: RequestInit = {
   cache: "no-store",
   headers: {
     Accept: "application/json",
-    "Accept-Language": "vi,en-US;q=0.9,en;q=0.8",
-    Referer: "https://phim.nguonc.com/",
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+    ...nguoncBrowserHeaders,
   },
 };
 
