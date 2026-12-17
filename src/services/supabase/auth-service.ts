@@ -1,5 +1,5 @@
 import type { User } from "@supabase/supabase-js";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { getScopedSupabaseBrowserClient, type AuthScope } from "@/lib/supabase/browser";
 
 export interface HomeFlixUser {
   id: string;
@@ -24,8 +24,8 @@ export function mapSupabaseUser(user: User): HomeFlixUser {
   };
 }
 
-export async function getCurrentHomeFlixUser() {
-  const client = getSupabaseBrowserClient();
+export async function getCurrentHomeFlixUser(scope: AuthScope = "tv") {
+  const client = getScopedSupabaseBrowserClient(scope);
   if (!client) return null;
   const { data } = await client.auth.getUser();
   return data.user ? mapSupabaseUser(data.user) : null;

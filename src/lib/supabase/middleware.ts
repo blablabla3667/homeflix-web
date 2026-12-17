@@ -1,13 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import { ADMIN_AUTH_COOKIE_NAME, getSupabaseConfig, TV_AUTH_COOKIE_NAME } from "@/lib/supabase/config";
 
-export async function updateSupabaseSession(request: NextRequest) {
+export async function updateScopedSupabaseSession(request: NextRequest, scope: "tv" | "admin") {
   const config = getSupabaseConfig();
   if (!config) return NextResponse.next({ request });
 
+  const cookieName = scope === "admin" ? ADMIN_AUTH_COOKIE_NAME : TV_AUTH_COOKIE_NAME;
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.url, config.anonKey, {
+    cookieOptions: { name: cookieName },
     cookies: {
       getAll() {
         return request.cookies.getAll();

@@ -1,9 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Eye, EyeSlash, EnvelopeSimple, LockKey, Television, WarningCircle } from "@phosphor-icons/react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import {
+  ArrowRight,
+  EnvelopeSimple,
+  Eye,
+  EyeSlash,
+  LockKey,
+  Television,
+  WarningCircle,
+} from "@phosphor-icons/react";
+import { getTvSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { saveTvActivationCode } from "@/services/tv/tv-auth-service";
 
 export function TvAuthLoginForm({ code }: { code: string }) {
   const [email, setEmail] = useState("");
@@ -15,7 +25,7 @@ export function TvAuthLoginForm({ code }: { code: string }) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    const client = getSupabaseBrowserClient();
+    const client = getTvSupabaseBrowserClient();
     if (!client || !isSupabaseConfigured()) {
       setError("Supabase chưa được cấu hình cho web.");
       return;
@@ -29,6 +39,7 @@ export function TvAuthLoginForm({ code }: { code: string }) {
     try {
       const { error: signInError } = await client.auth.signInWithPassword({ email: email.trim(), password });
       if (signInError) throw signInError;
+      if (code) saveTvActivationCode(code);
       window.location.reload();
     } catch (reason) {
       setError(mapTvLoginError(reason instanceof Error ? reason.message : "Đăng nhập thất bại."));
@@ -36,31 +47,88 @@ export function TvAuthLoginForm({ code }: { code: string }) {
     }
   }
 
-  return <div className="hf-tv-login-form">
-    <div className="hf-tv-login-form__device">
-      <span className="hf-tv-login-form__device-icon"><Television size={20} weight="duotone" /></span>
-      <div>
-        <span className="hf-tv-login-form__eyebrow">TV AUTH · BƯỚC 1/2</span>
-        <strong>Đăng nhập để liên kết thiết bị</strong>
-        <span>{code ? <>Mã đang chờ: <b>{code}</b></> : "Mã TV sẽ được giữ lại sau khi đăng nhập."}</span>
+  return (
+    <div className="hf-tv-login-form">
+      <div className="hf-tv-login-form__device">
+        <span>
+          <Television size={17} weight="duotone" />{" "}
+          {code ? (
+            <>
+              Mã đang chờ: <b>{code}</b>
+            </>
+          ) : (
+            "Mã TV sẽ được giữ lại sau khi đăng nhập"
+          )}
+        </span>
       </div>
+
+      {error ? (
+        <div className="hf-alert hf-alert--error" role="alert" aria-live="polite" style={{ marginBottom: 14 }}>
+          <WarningCircle size={17} />
+          <span>{error}</span>
+        </div>
+      ) : null}
+
+      <form onSubmit={submit}>
+        <label className="hf-field">
+          <span>Email tài khoản HomeFlix</span>
+          <div className="hf-input-box">
+            <EnvelopeSimple size={18} />
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="ten@email.com"
+              autoComplete="email"
+              required
+            />
+          </div>
+        </label>
+
+        <label className="hf-field">
+          <span>Mật khẩu</span>
+          <div className="hf-input-box">
+            <LockKey size={18} />
+            <input
+              type={showPassword ? "text" : "password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Tối thiểu 8 ký tự"
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              onClick={() => setShowPassword((value) => !value)}
+            >
+              {showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+        </label>
+
+        <button
+          type="submit"
+          className="hf-button hf-button--primary hf-button--full"
+          disabled={submitting || !isSupabaseConfigured()}
+        >
+          {submitting ? "Đang xác thực..." : "Tiếp tục liên kết TV"}
+          <ArrowRight size={16} weight="bold" />
+        </button>
+      </form>
+
+      <div className="hf-tv-login-form__links">
+        <Link href="/forgot-password">Quên mật khẩu?</Link>
+        <span>
+          Chưa có tài khoản? <Link href="/register?next=/tv/activate">Đăng ký</Link>
+        </span>
+      </div>
+
+      <p className="hf-tv-login-form__note">
+        Phiên TV tách biệt với phiên Admin. Mã TV được lưu cục bộ trên trình duyệt trong lúc đăng nhập.
+      </p>
     </div>
-
-    {error ? <div className="hf-tv-login-form__error" role="alert" aria-live="polite"><WarningCircle size={17} /><span>{error}</span></div> : null}
-
-    <form onSubmit={submit}>
-      <label>
-        <span>Email</span>
-        <div className="hf-tv-login-form__input"><EnvelopeSimple size={18} /><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="ten@email.com" autoComplete="email" required /></div>
-      </label>
-      <label>
-        <span>Mật khẩu</span>
-        <div className="hf-tv-login-form__input"><LockKey size={18} /><input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Tối thiểu 8 ký tự" autoComplete="current-password" required /><button type="button" aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeSlash size={18} /> : <Eye size={18} />}</button></div>
-      </label>
-      <button type="submit" className="hf-button hf-button--primary hf-tv-login-form__submit" disabled={submitting || !isSupabaseConfigured()}>{submitting ? "Đang xác thực..." : "Tiếp tục liên kết TV"}<ArrowRight size={16} weight="bold" /></button>
-    </form>
-    <p className="hf-tv-login-form__note">Tài khoản này dùng chung với ứng dụng HomeFlix. Mã TV không được gửi lên URL đăng nhập.</p>
-  </div>;
+  );
 }
 
 function mapTvLoginError(message: string) {

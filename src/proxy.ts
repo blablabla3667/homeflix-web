@@ -1,40 +1,44 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { accessCookieName, isAccessGateConfigured, isValidAccessCookie } from "@/lib/access-gate";
-import { updateSupabaseSession } from "@/lib/supabase/middleware";
+import { updateScopedSupabaseSession } from "@/lib/supabase/middleware";
 
-const publicPaths = new Set([
+const staticPaths = new Set([
   "/access",
   "/api/access",
   "/favicon.ico",
   "/homeflix-logo.png",
-  "/manifest.webmanifest",
-  "/sw.js",
-  "/tv-auth",
-  "/tv/login",
-  "/tv/activate",
+  "/icon.svg",
+  "/robots.txt",
+  "/sitemap.xml",
 ]);
+
+function isAdminPath(pathname: string) {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname.startsWith("/_next/") || publicPaths.has(pathname)) {
+  if (pathname.startsWith("/_next/") || staticPaths.has(pathname)) {
     return NextResponse.next({ request });
   }
 
-  // Local development stays usable until a developer explicitly adds the code.
-  // Production fails closed, so a missing Netlify variable cannot expose the site.
-  if (process.env.NODE_ENV !== "production" && !isAccessGateConfigured()) {
-    return updateSupabaseSession(request);
+  if (isAdminPath(pathname)) {
+    // Local development stays usable until HOMEFLIX_ACCESS_CODE is explicitly set.
+    // Production always fails closed so missing env vars cannot expose /admin.
+    if (isAccessGateConfigured() || process.env.NODE_ENV === "production") {
+      const accessCookie = request.cookies.get(accessCookieName)?.value;
+      if (!await isValidAccessCookie(accessCookie)) {
+        return new NextResponse("Not Found", {
+          status: 404,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        });
+      }
+    }
+
+    return updateScopedSupabaseSession(request, "admin");
   }
 
-  const accessCookie = request.cookies.get(accessCookieName)?.value;
-  if (!await isValidAccessCookie(accessCookie)) {
-    return new NextResponse("Not Found", {
-      status: 404,
-      headers: { "Cache-Control": "no-store, max-age=0" },
-    });
-  }
-
-  return updateSupabaseSession(request);
+  return updateScopedSupabaseSession(request, "tv");
 }
 
 export const config = {

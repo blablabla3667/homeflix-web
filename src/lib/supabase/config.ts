@@ -1,3 +1,6 @@
+export const TV_AUTH_COOKIE_NAME = "sb-homeflix-tv-auth";
+export const ADMIN_AUTH_COOKIE_NAME = "sb-homeflix-admin-auth";
+
 export interface SupabaseConfig {
   url: string;
   anonKey: string;

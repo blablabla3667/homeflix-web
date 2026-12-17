@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { getScopedSupabaseBrowserClient, type AuthScope } from "@/lib/supabase/browser";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { mapSupabaseUser, type HomeFlixUser } from "@/services/supabase/auth-service";
 
-export function useAuthUser() {
+export function useAuthUser(scope: AuthScope = "tv") {
   const [user, setUser] = useState<HomeFlixUser | null>(null);
   const [loading, setLoading] = useState(() => isSupabaseConfigured());
 
   useEffect(() => {
-    const client = getSupabaseBrowserClient();
+    const client = getScopedSupabaseBrowserClient(scope);
     if (!client) return;
     let active = true;
     void client.auth.getUser().then(({ data }) => {
@@ -29,7 +29,7 @@ export function useAuthUser() {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [scope]);
 
   return { user, loading };
 }

@@ -1,14 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import { ADMIN_AUTH_COOKIE_NAME, getSupabaseConfig, TV_AUTH_COOKIE_NAME } from "@/lib/supabase/config";
 
-export async function createSupabaseServerClient() {
+async function createScopedSupabaseServerClient(cookieName: string) {
   const config = getSupabaseConfig();
   if (!config) return null;
 
   const cookieStore = await cookies();
   return createServerClient(config.url, config.anonKey, {
+    cookieOptions: { name: cookieName },
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -17,18 +17,17 @@ export async function createSupabaseServerClient() {
         try {
           cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
-          // Server components cannot always mutate cookies; middleware refreshes them.
+          // Server components cannot always mutate cookies; proxy refreshes them.
         }
       },
     },
   });
 }
 
-export async function requireSupabaseUser(nextPath: string) {
-  const client = await createSupabaseServerClient();
-  const user = client ? (await client.auth.getUser()).data.user : null;
-  if (user) return user;
+export function createAdminSupabaseServerClient() {
+  return createScopedSupabaseServerClient(ADMIN_AUTH_COOKIE_NAME);
+}
 
-  const loginUrl = `/login?next=${encodeURIComponent(nextPath)}&reason=auth-required`;
-  redirect(loginUrl);
+export function createTvSupabaseServerClient() {
+  return createScopedSupabaseServerClient(TV_AUTH_COOKIE_NAME);
 }

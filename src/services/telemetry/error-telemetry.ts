@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { getTvSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 type ErrorLevel = "error" | "warning";
@@ -38,7 +38,7 @@ async function sendOrQueue(report: NormalizedReport) {
 async function sendReport(report: NormalizedReport) {
   const config = getSupabaseConfig();
   if (!config) return;
-  const client = getSupabaseBrowserClient();
+  const client = getTvSupabaseBrowserClient();
   const { data } = client ? await client.auth.getSession() : { data: { session: null } };
   const response = await fetch(`${config.url}/functions/v1/app-error-logs`, {
     method: "POST",

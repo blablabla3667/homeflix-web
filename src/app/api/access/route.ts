@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.redirect(redirectUrl, 303);
   }
 
-  const response = NextResponse.redirect(new URL("/", request.url), 303);
+  const response = NextResponse.redirect(new URL("/admin", request.url), 303);
   response.cookies.set({
     name: accessCookieName,
     value: await createAccessCookieValue(submittedCode),

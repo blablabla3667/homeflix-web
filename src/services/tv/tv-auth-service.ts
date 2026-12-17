@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { getTvSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 export const TV_ACTIVATION_CODE_STORAGE_KEY = "homeflix:tv-activation-code";
 
@@ -110,8 +110,14 @@ export async function applyTvSession(result: TvPollResult) {
   if (error) throw new Error("Không thể đăng nhập TV bằng phiên này.");
 }
 
+export async function signOutTvUser() {
+  const client = getTvSupabaseBrowserClient();
+  if (!client) return;
+  await client.auth.signOut();
+}
+
 function getRequiredClient() {
-  const client = getSupabaseBrowserClient();
+  const client = getTvSupabaseBrowserClient();
   if (!client) throw new Error("Supabase chưa được cấu hình cho web.");
   return client;
 }

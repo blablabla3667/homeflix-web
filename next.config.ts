@@ -5,7 +5,6 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [75, 85],
     localPatterns: [
-      { pathname: "/api/proxy-image-v2" },
       { pathname: "/homeflix-logo.png" },
     ],
   },

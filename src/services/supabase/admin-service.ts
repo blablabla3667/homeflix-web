@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { getAdminSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 export type AdminSection = "users" | "history" | "favorites" | "errors";
@@ -84,7 +84,7 @@ export async function deleteAdminHistory(identity: HistoryIdentity) {
 
 async function callAdminFunction<T>(functionName: string, path: string, options: RequestInit = {}): Promise<T> {
   const config = getSupabaseConfig();
-  const client = getSupabaseBrowserClient();
+  const client = getAdminSupabaseBrowserClient();
   if (!config || !client) throw new AdminFunctionError("Supabase chưa được cấu hình cho web.",  configurationErrorStatus);
 
   const { data, error } = await client.auth.getSession();
